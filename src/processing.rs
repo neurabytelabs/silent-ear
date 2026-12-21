@@ -59,8 +59,18 @@ impl ProcessingEngine {
         config: DataConfig,
         broadcaster: Arc<Broadcaster>,
     ) -> Self {
+        Self::with_fatal_limit(threshold, 15.0, simulate_mode, config, broadcaster)
+    }
+
+    pub fn with_fatal_limit(
+        threshold: f64,
+        fatal_limit: f64,
+        simulate_mode: bool,
+        config: DataConfig,
+        broadcaster: Arc<Broadcaster>,
+    ) -> Self {
         Self {
-            detector: AnomalyDetector::new(threshold),
+            detector: AnomalyDetector::with_fatal_limit(threshold, fatal_limit),
             training_data: Vec::new(),
             samples_processed: 0,
             simulate_mode,
@@ -186,7 +196,7 @@ impl ProcessingEngine {
         };
 
         // Reset detector
-        self.detector = AnomalyDetector::new(threshold);
+        self.detector = AnomalyDetector::with_fatal_limit(threshold, self.detector.fatal_limit);
 
         // Reset state
         {

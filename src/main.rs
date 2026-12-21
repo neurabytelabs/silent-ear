@@ -144,8 +144,9 @@ async fn main() -> anyhow::Result<()> {
     });
 
     // Create processing engine with broadcaster
-    let mut engine = ProcessingEngine::new(
+    let mut engine = ProcessingEngine::with_fatal_limit(
         config.detector.threshold,
+        config.detector.fatal_limit,
         cli.simulate_mode,
         config.data.clone(),
         broadcaster,

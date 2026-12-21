@@ -61,7 +61,8 @@ impl FileDataSource {
             .flexible(true)
             .from_reader(buf_reader);
 
-        let mut sum_squares = vec![0.0; self.num_channels];
+        let mut scales = vec![0.0f64; self.num_channels];
+        let mut scaled_sum_squares = vec![0.0f64; self.num_channels];
         let mut count = 0;
 
         for (line_num, result) in rdr.records().enumerate() {
@@ -70,10 +71,20 @@ impl FileDataSource {
                 source: e,
             })?;
 
-            for (i, sum) in sum_squares.iter_mut().enumerate() {
+            for i in 0..self.num_channels {
                 if let Some(field) = record.get(i) {
                     if let Ok(val) = field.trim().parse::<f64>() {
-                        *sum += val * val;
+                        let abs_val = val.abs();
+                        if abs_val > 0.0 {
+                            if abs_val > scales[i] {
+                                let ratio = scales[i] / abs_val;
+                                scaled_sum_squares[i] = scaled_sum_squares[i] * ratio * ratio + 1.0;
+                                scales[i] = abs_val;
+                            } else {
+                                let ratio = abs_val / scales[i];
+                                scaled_sum_squares[i] += ratio * ratio;
+                            }
+                        }
                     }
                 }
             }
@@ -84,9 +95,10 @@ impl FileDataSource {
             return Ok((vec![0.0; self.num_channels], 0));
         }
 
-        let rms: Vec<f64> = sum_squares
+        let rms: Vec<f64> = scales
             .iter()
-            .map(|&sum| (sum / count as f64).sqrt())
+            .zip(scaled_sum_squares.iter())
+            .map(|(&scale, &sum)| scale * (sum / count as f64).sqrt())
             .collect();
 
         Ok((rms, count))
