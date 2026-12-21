@@ -37,8 +37,7 @@ pub struct DetectorConfig {
     #[serde(default = "default_train_limit")]
     pub train_limit: usize,
 
-    /// Z-score limit for 0% health (reserved for future use)
-    #[allow(dead_code)]
+    /// Z-score limit for 0% health
     #[serde(default = "default_fatal_limit")]
     pub fatal_limit: f64,
 }

@@ -2,15 +2,21 @@ pub struct AnomalyDetector {
     pub mean: Vec<f64>,
     pub std_dev: Vec<f64>,
     pub threshold_multiplier: f64,
+    pub fatal_limit: f64,
     pub is_trained: bool,
 }
 
 impl AnomalyDetector {
     pub fn new(threshold_multiplier: f64) -> Self {
+        Self::with_fatal_limit(threshold_multiplier, 15.0)
+    }
+
+    pub fn with_fatal_limit(threshold_multiplier: f64, fatal_limit: f64) -> Self {
         Self {
             mean: Vec::new(),
             std_dev: Vec::new(),
             threshold_multiplier,
+            fatal_limit,
             is_trained: false,
         }
     }
@@ -98,7 +104,7 @@ impl AnomalyDetector {
         // In between -> Linear Drop
 
         let threshold = self.threshold_multiplier;
-        let fatal_limit = 15.0; // 15 StdDevs is massive, considered total failure
+        let fatal_limit = self.fatal_limit;
 
         if max_z_score <= threshold {
             1.0
@@ -416,5 +422,14 @@ mod tests {
         // Retrain with different data
         detector.train(&[vec![50.0], vec![50.0]]);
         assert_eq!(detector.mean[0], 50.0);
+    }
+
+    #[test]
+    fn test_custom_fatal_limit_honored() {
+        let mut detector = AnomalyDetector::with_fatal_limit(2.0, 6.0);
+        detector.train(&[vec![0.0], vec![2.0]]);
+        let h = detector.calculate_health_score(&[5.0]);
+        assert!((h - 0.5).abs() < 1e-12, "expected 0.5, got {h}");
+        assert_eq!(detector.calculate_health_score(&[7.0]), 0.0);
     }
 }
